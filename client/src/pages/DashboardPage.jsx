@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { servicesApi } from '../api/client.js';
 import { ServiceModal } from '../components/ServiceModal.jsx';
+import { getButtonClass } from '../constants/releaseStatus.js';
 
 export function DashboardPage() {
   const [services, setServices] = useState([]);
@@ -69,103 +70,124 @@ export function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="page-center">
-        <div className="spinner" aria-label="Loading services" />
-        <p className="muted">Loading your services...</p>
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <div
+          className="h-7 w-7 animate-spin rounded-full border-[3px] border-slate-200 border-t-indigo-600"
+          aria-label="Loading services"
+        />
+        <p className="text-sm text-slate-500">Loading your services...</p>
       </div>
     );
   }
 
   return (
-    <div className="stack-lg">
-      <div className="page-header">
-        <div className="stack-xs">
-          <h1>Services</h1>
-          <p className="muted">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-2xl font-bold text-slate-900">Services</h1>
+          <p className="text-sm text-slate-500">
             Current staging and production versions across your registered services.
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={openCreate}>
+        <button type="button" className={getButtonClass('primary')} onClick={openCreate}>
           + Add service
         </button>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+          {error}
+        </div>
+      )}
 
       {services.length === 0 ? (
-        <div className="card empty-state">
-          <h2>No services yet</h2>
-          <p className="muted">
-            Add your first service (for example, <strong>payments-api</strong>) to start tracking releases.
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">
+          <h2 className="text-lg font-semibold text-slate-900">No services yet</h2>
+          <p className="max-w-md text-sm text-slate-500">
+            Add your first service (for example, <strong className="text-slate-700">payments-api</strong>)
+            to start tracking releases.
           </p>
-          <button type="button" className="btn btn-primary" onClick={openCreate}>
+          <button type="button" className={getButtonClass('primary')} onClick={openCreate}>
             + Add your first service
           </button>
         </div>
       ) : (
-        <div className="service-grid">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {services.map((service) => (
-            <article key={service.id} className="card service-card">
-              <div className="stack-sm">
-                <div className="service-card-top">
-                  <Link to={`/services/${service.id}`} className="service-name">
+            <article
+              key={service.id}
+              className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+            >
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <Link
+                    to={`/services/${service.id}`}
+                    className="text-lg font-semibold text-slate-900 hover:text-indigo-600 hover:underline"
+                  >
                     {service.name}
                   </Link>
-                  <span className="muted small">{service.releaseCount} releases</span>
+                  <span className="shrink-0 text-xs font-medium text-slate-500">
+                    {service.releaseCount} releases
+                  </span>
                 </div>
 
-                {service.description ? (
-                  <p className="muted small">{service.description}</p>
-                ) : (
-                  <p className="muted small">No description added.</p>
-                )}
+                <p className="text-sm text-slate-500">
+                  {service.description || 'No description added.'}
+                </p>
 
-                <div className="env-grid">
-                  <div className="env-box">
-                    <span className="env-label">Staging</span>
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <div className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                    <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                      Staging
+                    </span>
                     {service.stagingRelease ? (
                       <Link
                         to={`/releases/${service.stagingRelease.id}`}
-                        className="env-version"
+                        className="font-mono text-sm font-semibold text-indigo-600 hover:underline"
                       >
                         {service.stagingRelease.version}
                       </Link>
                     ) : (
-                      <span className="env-version muted">None</span>
+                      <span className="font-mono text-sm font-semibold text-slate-400">None</span>
                     )}
                   </div>
 
-                  <div className="env-box">
-                    <span className="env-label">Production</span>
+                  <div className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                    <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                      Production
+                    </span>
                     {service.productionRelease ? (
                       <Link
                         to={`/releases/${service.productionRelease.id}`}
-                        className="env-version"
+                        className="font-mono text-sm font-semibold text-emerald-700 hover:underline"
                       >
                         {service.productionRelease.version}
                       </Link>
                     ) : (
-                      <span className="env-version muted">None</span>
+                      <span className="font-mono text-sm font-semibold text-slate-400">None</span>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="card-footer">
-                <Link to={`/services/${service.id}`} className="btn btn-secondary btn-sm">
+              <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                <Link
+                  to={`/services/${service.id}`}
+                  className={getButtonClass('secondary', 'sm')}
+                >
                   View releases
                 </Link>
-                <div className="row-actions">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className={getButtonClass('secondary', 'sm')}
                     onClick={() => openEdit(service)}
                   >
                     Edit
                   </button>
                   <button
                     type="button"
-                    className="btn btn-danger-outline btn-sm"
+                    className={getButtonClass('dangerOutline', 'sm')}
                     onClick={() => handleDeleteService(service)}
                   >
                     Delete

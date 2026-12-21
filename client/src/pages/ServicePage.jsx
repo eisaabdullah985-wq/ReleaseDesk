@@ -4,7 +4,11 @@ import { releasesApi } from '../api/client.js';
 import { ActionModal } from '../components/ActionModal.jsx';
 import { ReleaseModal } from '../components/ReleaseModal.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
-import { STATUS_META, formatDateTime } from '../constants/releaseStatus.js';
+import {
+  STATUS_META,
+  formatDateTime,
+  getButtonClass,
+} from '../constants/releaseStatus.js';
 
 export function ServicePage() {
   const { id } = useParams();
@@ -60,7 +64,7 @@ export function ServicePage() {
           ? 'Promoting to production will automatically mark any current production release as Superseded.'
           : `Move ${release.version} to "${meta.label}".`,
       confirmLabel: meta.actionLabel,
-      confirmClass: meta.buttonVariant || 'btn-primary',
+      confirmVariant: meta.buttonVariant || 'primary',
       placeholder: 'Optional note about verification or deployment...',
     });
   }
@@ -73,7 +77,7 @@ export function ServicePage() {
       description:
         'This marks the current production release as Rolled Back and restores the previous superseded release (if one exists).',
       confirmLabel: 'Confirm rollback',
-      confirmClass: 'btn-danger',
+      confirmVariant: 'danger',
       placeholder: 'Why is this release being rolled back?',
     });
   }
@@ -110,19 +114,24 @@ export function ServicePage() {
 
   if (loading) {
     return (
-      <div className="page-center">
-        <div className="spinner" aria-label="Loading releases" />
-        <p className="muted">Loading release history...</p>
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <div
+          className="h-7 w-7 animate-spin rounded-full border-[3px] border-slate-200 border-t-indigo-600"
+          aria-label="Loading releases"
+        />
+        <p className="text-sm text-slate-500">Loading release history...</p>
       </div>
     );
   }
 
   if (!service) {
     return (
-      <div className="card empty-state">
-        <h2>Service not found</h2>
-        <p className="muted">{error || 'This service may have been deleted or belongs to another account.'}</p>
-        <Link to="/" className="btn btn-secondary">
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center shadow-xs">
+        <h2 className="text-lg font-semibold text-slate-900">Service not found</h2>
+        <p className="text-sm text-slate-500">
+          {error || 'This service may have been deleted or belongs to another account.'}
+        </p>
+        <Link to="/" className={getButtonClass('secondary')}>
           Back to dashboard
         </Link>
       </div>
@@ -133,16 +142,21 @@ export function ServicePage() {
   const activeProduction = releases.find((r) => r.status === 'in_production');
 
   return (
-    <div className="stack-lg">
-      <div className="page-header">
-        <div className="stack-xs">
-          <Link to="/" className="breadcrumb">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <Link to="/" className="text-sm text-slate-500 hover:text-indigo-600 hover:underline">
             ← Back to services
           </Link>
-          <h1>{service.name}</h1>
-          {service.description && <p className="muted">{service.description}</p>}
+          <h1 className="text-2xl font-bold text-slate-900">{service.name}</h1>
+          {service.description && <p className="text-sm text-slate-500">{service.description}</p>}
           {service.repoUrl && (
-            <a href={service.repoUrl} target="_blank" rel="noreferrer" className="small">
+            <a
+              href={service.repoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm text-indigo-600 hover:underline"
+            >
               {service.repoUrl}
             </a>
           )}
@@ -150,85 +164,107 @@ export function ServicePage() {
 
         <button
           type="button"
-          className="btn btn-primary"
+          className={getButtonClass('primary')}
           onClick={() => setReleaseModalOpen(true)}
         >
           + New release
         </button>
       </div>
 
-      <div className="env-grid">
-        <div className="card env-box">
-          <span className="env-label">Current Staging</span>
-          <span className="env-version">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
+          <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            Current Staging
+          </span>
+          <span className={`font-mono text-base font-semibold ${activeStaging ? 'text-amber-700' : 'text-slate-400'}`}>
             {activeStaging ? activeStaging.version : 'None'}
           </span>
         </div>
-        <div className="card env-box">
-          <span className="env-label">Current Production</span>
-          <span className="env-version">
+        <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
+          <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+            Current Production
+          </span>
+          <span className={`font-mono text-base font-semibold ${activeProduction ? 'text-emerald-700' : 'text-slate-400'}`}>
             {activeProduction ? activeProduction.version : 'None'}
           </span>
         </div>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
-      {feedback && <div className="alert alert-success">{feedback}</div>}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+      {feedback && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+          {feedback}
+        </div>
+      )}
 
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         {releases.length === 0 ? (
-          <div className="empty-state">
-            <h3>No releases yet</h3>
-            <p className="muted">Create your first release (e.g. v1.0.0) to track its progress.</p>
+          <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <h3 className="text-base font-semibold text-slate-900">No releases yet</h3>
+            <p className="text-sm text-slate-500">
+              Create your first release (e.g. v1.0.0) to track its progress.
+            </p>
             <button
               type="button"
-              className="btn btn-primary"
+              className={getButtonClass('primary')}
               onClick={() => setReleaseModalOpen(true)}
             >
               + Create release
             </button>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="release-table">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr>
-                  <th>Version</th>
-                  <th>Status</th>
-                  <th>Updated</th>
-                  <th>Allowed Actions</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                  <th className="px-4 py-3">Version</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Updated</th>
+                  <th className="px-4 py-3">Allowed Actions</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-200">
                 {releases.map((release) => {
                   const transitions = release.allowedActions?.transitions || [];
                   const canRollback = Boolean(release.allowedActions?.canRollback);
 
                   return (
-                    <tr key={release.id}>
-                      <td>
-                        <Link to={`/releases/${release.id}`} className="mono" style={{ fontWeight: 600 }}>
+                    <tr key={release.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3.5 align-middle">
+                        <Link
+                          to={`/releases/${release.id}`}
+                          className="font-mono font-semibold text-indigo-600 hover:underline"
+                        >
                           {release.version}
                         </Link>
                         {release.notes && (
-                          <div className="muted small" style={{ maxWidth: 320 }}>
+                          <div className="mt-0.5 max-w-xs text-xs text-slate-500">
                             {release.notes.length > 75
                               ? `${release.notes.slice(0, 75)}...`
                               : release.notes}
                           </div>
                         )}
                       </td>
-                      <td>
+                      <td className="px-4 py-3.5 align-middle">
                         <StatusBadge status={release.status} />
                       </td>
-                      <td className="muted small">{formatDateTime(release.updatedAt)}</td>
-                      <td>
-                        <div className="row-actions">
+                      <td className="px-4 py-3.5 align-middle text-xs whitespace-nowrap text-slate-500">
+                        {formatDateTime(release.updatedAt)}
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="flex flex-wrap items-center gap-2">
                           {transitions.map((nextStatus) => (
                             <button
                               key={nextStatus}
                               type="button"
-                              className={`btn btn-sm ${STATUS_META[nextStatus]?.buttonVariant || 'btn-secondary'}`}
+                              className={getButtonClass(
+                                STATUS_META[nextStatus]?.buttonVariant || 'secondary',
+                                'sm'
+                              )}
                               onClick={() => openTransitionAction(release, nextStatus)}
                             >
                               {STATUS_META[nextStatus]?.actionLabel || nextStatus}
@@ -237,16 +273,19 @@ export function ServicePage() {
                           {canRollback && (
                             <button
                               type="button"
-                              className="btn btn-danger-outline btn-sm"
+                              className={getButtonClass('dangerOutline', 'sm')}
                               onClick={() => openRollbackAction(release)}
                             >
                               Roll back
                             </button>
                           )}
                           {transitions.length === 0 && !canRollback && (
-                            <span className="muted small">No actions available</span>
+                            <span className="text-xs text-slate-400">No actions available</span>
                           )}
-                          <Link to={`/releases/${release.id}`} className="btn btn-secondary btn-sm">
+                          <Link
+                            to={`/releases/${release.id}`}
+                            className={getButtonClass('secondary', 'sm')}
+                          >
                             Details
                           </Link>
                         </div>

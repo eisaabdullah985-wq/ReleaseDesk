@@ -28,7 +28,7 @@ ReleaseDesk is a MERN-stack web application that records which version of each a
 
 ## Tech Stack
 
-- **Frontend:** React, React Router, Vite, CSS
+- **Frontend:** React, React Router, Vite, Tailwind CSS v4
 - **Backend:** Node.js, Express.js, Zod validation, JWT, bcryptjs, Helmet, Morgan
 - **Database:** MongoDB with Mongoose
 - **Testing:** Node.js built-in test runner (`node:test`) + Supertest
