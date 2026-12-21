@@ -1,0 +1,18 @@
+import { Router } from 'express';
+import {
+  getRelease,
+  rollbackRelease,
+  updateReleaseStatus,
+} from '../controllers/releaseController.js';
+import { requireAuth } from '../middleware/auth.js';
+import { validateObjectId } from '../middleware/validateObjectId.js';
+
+const router = Router();
+
+router.use(requireAuth);
+
+router.get('/:id', validateObjectId('id'), getRelease);
+router.patch('/:id/status', validateObjectId('id'), updateReleaseStatus);
+router.post('/:id/rollback', validateObjectId('id'), rollbackRelease);
+
+export default router;
