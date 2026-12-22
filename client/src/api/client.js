@@ -79,4 +79,8 @@ export const releasesApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  remove: (id) =>
+    apiRequest(`/api/releases/${id}`, {
+      method: 'DELETE',
+    }),
 };

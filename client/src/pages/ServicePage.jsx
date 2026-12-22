@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { releasesApi } from '../api/client.js';
 import { ActionModal } from '../components/ActionModal.jsx';
+import { ConfirmModal } from '../components/ConfirmModal.jsx';
+import { GitInfoModal } from '../components/GitInfoModal.jsx';
 import { GitStatusBadge } from '../components/GitStatusBadge.jsx';
+import { EyeIcon, PencilIcon, TrashIcon } from '../components/Icons.jsx';
 import { ReleaseModal } from '../components/ReleaseModal.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import {
@@ -34,6 +37,11 @@ export function ServicePage() {
   const [creating, setCreating] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [updating, setUpdating] = useState(false);
+  const [gitRelease, setGitRelease] = useState(null);
+  const [savingGit, setSavingGit] = useState(false);
+  const [releaseToDelete, setReleaseToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -126,6 +134,37 @@ export function ServicePage() {
       await loadData();
     } finally {
       setUpdating(false);
+    }
+  }
+
+  async function handleSaveGitInfo(payload) {
+    if (!gitRelease) return;
+    setSavingGit(true);
+    setFeedback('');
+    try {
+      await releasesApi.updateGitInfo(gitRelease.id, payload);
+      setFeedback(`Updated Git info for ${gitRelease.version}.`);
+      setGitRelease(null);
+      await loadData();
+    } finally {
+      setSavingGit(false);
+    }
+  }
+
+  async function handleConfirmDeleteRelease() {
+    if (!releaseToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
+    setFeedback('');
+    try {
+      await releasesApi.remove(releaseToDelete.id);
+      setFeedback(`Deleted pending release ${releaseToDelete.version}.`);
+      setReleaseToDelete(null);
+      await loadData();
+    } catch (err) {
+      setDeleteError(err.message);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -335,6 +374,11 @@ export function ServicePage() {
                 {filteredReleases.map((release) => {
                   const transitions = release.allowedActions?.transitions || [];
                   const canRollback = Boolean(release.allowedActions?.canRollback);
+                  const canEditGit =
+                    release.status !== 'failed' &&
+                    release.status !== 'rolled_back' &&
+                    release.status !== 'superseded';
+                  const canDelete = release.status === 'pending';
 
                   return (
                     <tr key={release.id} className="hover:bg-slate-50/70">
@@ -390,15 +434,39 @@ export function ServicePage() {
                               Roll back
                             </button>
                           )}
-                          {transitions.length === 0 && !canRollback && (
-                            <span className="text-xs text-slate-400">No actions available</span>
-                          )}
                           <Link
                             to={`/releases/${release.id}`}
-                            className={getButtonClass('secondary', 'sm')}
+                            aria-label={`View details for ${release.version}`}
+                            title="View details"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                           >
-                            Details
+                            <EyeIcon className="h-4 w-4" />
                           </Link>
+                          {canEditGit && (
+                            <button
+                              type="button"
+                              onClick={() => setGitRelease(release)}
+                              aria-label={`Edit Git info for ${release.version}`}
+                              title="Edit Git info"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-indigo-600 transition-colors hover:bg-indigo-50"
+                            >
+                              <PencilIcon className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteError('');
+                                setReleaseToDelete(release);
+                              }}
+                              aria-label={`Delete pending release ${release.version}`}
+                              title="Delete pending release"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 transition-colors hover:bg-red-50"
+                            >
+                              <TrashIcon className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -423,6 +491,36 @@ export function ServicePage() {
         onClose={() => setPendingAction(null)}
         onConfirm={handleConfirmAction}
         submitting={updating}
+      />
+
+      <GitInfoModal
+        release={gitRelease}
+        onClose={() => {
+          if (!savingGit) setGitRelease(null);
+        }}
+        onSubmit={handleSaveGitInfo}
+        submitting={savingGit}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(releaseToDelete)}
+        title={
+          releaseToDelete
+            ? `Delete pending release ${releaseToDelete.version}?`
+            : 'Delete release?'
+        }
+        description="Only pending releases can be deleted. This removes the draft release record permanently."
+        confirmLabel="Delete release"
+        confirmVariant="danger"
+        submitting={deleting}
+        error={deleteError}
+        onConfirm={handleConfirmDeleteRelease}
+        onClose={() => {
+          if (!deleting) {
+            setReleaseToDelete(null);
+            setDeleteError('');
+          }
+        }}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { servicesApi } from '../api/client.js';
+import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { GitStatusBadge } from '../components/GitStatusBadge.jsx';
 import { ServiceModal } from '../components/ServiceModal.jsx';
 import { getButtonClass } from '../constants/releaseStatus.js';
@@ -12,6 +13,9 @@ export function DashboardPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingService, setEditingService] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [serviceToDelete, setServiceToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   async function loadServices() {
     setError('');
@@ -54,18 +58,23 @@ export function DashboardPage() {
     }
   }
 
-  async function handleDeleteService(service) {
-    const confirmed = window.confirm(
-      `Delete "${service.name}" and all ${service.releaseCount} release record(s)? This cannot be undone.`
-    );
-    if (!confirmed) return;
+  function handleDeleteService(service) {
+    setDeleteError('');
+    setServiceToDelete(service);
+  }
 
-    setError('');
+  async function handleConfirmDeleteService() {
+    if (!serviceToDelete) return;
+    setDeleting(true);
+    setDeleteError('');
     try {
-      await servicesApi.remove(service.id);
-      setServices((prev) => prev.filter((item) => item.id !== service.id));
+      await servicesApi.remove(serviceToDelete.id);
+      setServices((prev) => prev.filter((item) => item.id !== serviceToDelete.id));
+      setServiceToDelete(null);
     } catch (err) {
-      setError(err.message);
+      setDeleteError(err.message);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -222,6 +231,27 @@ export function DashboardPage() {
         onClose={() => setModalOpen(false)}
         onSubmit={handleSaveService}
         submitting={saving}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(serviceToDelete)}
+        title={serviceToDelete ? `Delete "${serviceToDelete.name}"?` : 'Delete service?'}
+        description={
+          serviceToDelete
+            ? `This will permanently delete "${serviceToDelete.name}" and all ${serviceToDelete.releaseCount} release record(s). This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete service"
+        confirmVariant="danger"
+        submitting={deleting}
+        error={deleteError}
+        onConfirm={handleConfirmDeleteService}
+        onClose={() => {
+          if (!deleting) {
+            setServiceToDelete(null);
+            setDeleteError('');
+          }
+        }}
       />
     </div>
   );

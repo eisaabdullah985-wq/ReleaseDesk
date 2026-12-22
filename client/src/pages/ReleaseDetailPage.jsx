@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { releasesApi } from '../api/client.js';
 import { ActionModal } from '../components/ActionModal.jsx';
+import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { GitStatusBadge } from '../components/GitStatusBadge.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import {
@@ -13,6 +14,7 @@ import {
 
 export function ReleaseDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [release, setRelease] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,13 +29,16 @@ export function ReleaseDetailPage() {
   const [pushedToGit, setPushedToGit] = useState(false);
   const [savingGit, setSavingGit] = useState(false);
   const [gitError, setGitError] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const loadRelease = useCallback(async () => {
     setError('');
     try {
       const data = await releasesApi.get(id);
       setRelease(data.release);
-      setGitBranch(data.release.gitBranch || '');
+      setGitBranch(data.release.gitBranch || `release/${data.release.version}`);
       setCommitHash(data.release.commitHash || '');
       setPushedToGit(Boolean(data.release.pushedToGit));
     } catch (err) {
@@ -124,6 +129,19 @@ export function ReleaseDetailPage() {
     }
   }
 
+  async function handleConfirmDelete() {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await releasesApi.remove(release.id);
+      navigate(`/services/${release.serviceId}`, { replace: true });
+    } catch (err) {
+      setDeleteError(err.message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
@@ -156,6 +174,7 @@ export function ReleaseDetailPage() {
     release.status !== 'failed' &&
     release.status !== 'rolled_back' &&
     release.status !== 'superseded';
+  const canDelete = release.status === 'pending';
   const missingGitForProd =
     release.status === 'staging_passed' && (!release.gitBranch || !release.pushedToGit);
   const history = [...(release.history || [])].reverse();
@@ -198,6 +217,18 @@ export function ReleaseDetailPage() {
               onClick={openRollbackAction}
             >
               Roll back
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              className={getButtonClass('dangerOutline')}
+              onClick={() => {
+                setDeleteError('');
+                setDeleteOpen(true);
+              }}
+            >
+              Delete release
             </button>
           )}
         </div>
@@ -260,7 +291,7 @@ export function ReleaseDetailPage() {
                   type="text"
                   required
                   maxLength={120}
-                  placeholder="e.g. release/v1.2.0"
+                  placeholder={`e.g. release/${release.version}`}
                   value={gitBranch}
                   onChange={(e) => setGitBranch(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-sm font-normal text-slate-900 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600/20"
@@ -296,7 +327,7 @@ export function ReleaseDetailPage() {
                 className={getButtonClass('secondary', 'sm')}
                 onClick={() => {
                   setEditingGit(false);
-                  setGitBranch(release.gitBranch || '');
+                  setGitBranch(release.gitBranch || `release/${release.version}`);
                   setCommitHash(release.commitHash || '');
                   setPushedToGit(Boolean(release.pushedToGit));
                 }}
@@ -423,6 +454,23 @@ export function ReleaseDetailPage() {
         onClose={() => setPendingAction(null)}
         onConfirm={handleConfirmAction}
         submitting={updating}
+      />
+
+      <ConfirmModal
+        isOpen={deleteOpen}
+        title={`Delete pending release ${release.version}?`}
+        description="Only pending releases can be deleted. This removes the draft release record permanently."
+        confirmLabel="Delete release"
+        confirmVariant="danger"
+        submitting={deleting}
+        error={deleteError}
+        onConfirm={handleConfirmDelete}
+        onClose={() => {
+          if (!deleting) {
+            setDeleteOpen(false);
+            setDeleteError('');
+          }
+        }}
       />
     </div>
   );

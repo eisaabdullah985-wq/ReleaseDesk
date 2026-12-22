@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { PasswordInput } from '../components/PasswordInput.jsx';
 import { getButtonClass } from '../constants/releaseStatus.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -84,15 +85,12 @@ export function RegisterPage() {
 
           <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
             <span>Password</span>
-            <input
-              type="password"
-              required
+            <PasswordInput
               minLength={8}
               autoComplete="new-password"
               placeholder="At least 8 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600/20"
             />
           </label>
 
