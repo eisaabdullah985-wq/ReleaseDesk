@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getRelease,
   rollbackRelease,
+  updateReleaseGitInfo,
   updateReleaseStatus,
 } from '../controllers/releaseController.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -12,6 +13,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/:id', validateObjectId('id'), getRelease);
+router.patch('/:id/git', validateObjectId('id'), updateReleaseGitInfo);
 router.patch('/:id/status', validateObjectId('id'), updateReleaseStatus);
 router.post('/:id/rollback', validateObjectId('id'), rollbackRelease);
 

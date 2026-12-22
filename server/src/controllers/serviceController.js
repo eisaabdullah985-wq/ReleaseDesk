@@ -12,10 +12,24 @@ function summarizeService(service, releases = []) {
   return {
     ...service.toJSON(),
     stagingRelease: stagingRelease
-      ? { id: stagingRelease.id, version: stagingRelease.version, updatedAt: stagingRelease.updatedAt }
+      ? {
+          id: stagingRelease.id,
+          version: stagingRelease.version,
+          gitBranch: stagingRelease.gitBranch || '',
+          commitHash: stagingRelease.commitHash || '',
+          pushedToGit: Boolean(stagingRelease.pushedToGit),
+          updatedAt: stagingRelease.updatedAt,
+        }
       : null,
     productionRelease: productionRelease
-      ? { id: productionRelease.id, version: productionRelease.version, updatedAt: productionRelease.updatedAt }
+      ? {
+          id: productionRelease.id,
+          version: productionRelease.version,
+          gitBranch: productionRelease.gitBranch || '',
+          commitHash: productionRelease.commitHash || '',
+          pushedToGit: Boolean(productionRelease.pushedToGit),
+          updatedAt: productionRelease.updatedAt,
+        }
       : null,
     releaseCount: releases.length,
   };
@@ -29,7 +43,7 @@ export const listServices = asyncHandler(async (req, res) => {
     ownerId: req.user._id,
     serviceId: { $in: serviceIds },
   })
-    .select('serviceId version status updatedAt')
+    .select('serviceId version status gitBranch commitHash pushedToGit updatedAt')
     .sort({ createdAt: -1 });
 
   const releasesByService = new Map();
@@ -53,7 +67,7 @@ export const getService = asyncHandler(async (req, res) => {
   }
 
   const releases = await Release.find({ serviceId: service._id, ownerId: req.user._id })
-    .select('serviceId version status updatedAt')
+    .select('serviceId version status gitBranch commitHash pushedToGit updatedAt')
     .sort({ createdAt: -1 });
 
   return res.status(200).json({ service: summarizeService(service, releases) });

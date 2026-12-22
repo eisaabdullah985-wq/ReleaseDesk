@@ -2,7 +2,16 @@
 
 ReleaseDesk is a MERN-stack web application that records which version of each application service is currently in **staging** and **production**, enforces a strict release promotion workflow, and lets teams safely roll back production releases with a full status history.
 
-> **Important scope note:** ReleaseDesk **only records deployments**. It does **not** deploy code, run CI/CD pipelines, or talk to cloud providers.
+> **Important scope note:** ReleaseDesk **only records deployments and Git traceability metadata**. It does **not** deploy code, run CI/CD pipelines, or verify Git remotes automatically.
+
+## Problem It Solves
+
+Small teams often track deployments in chat messages or spreadsheets, making it hard to answer:
+- *"What version is live right now?"*
+- *"Was this tested in staging?"*
+- *"Which Git branch/commit is running — and was it actually pushed to Git?"*
+
+This feature was inspired by a real issue where a previous developer uploaded backend files and compiled frontend builds directly to a server without pushing source code to Git, forcing later developers to diff server files and compare live UIs against localhost manually.
 
 ## Features (Planned & Implemented)
 
@@ -19,7 +28,8 @@ ReleaseDesk is a MERN-stack web application that records which version of each a
   - At most **one** `in_production` release per service (enforced in code and via MongoDB partial unique index).
   - At most **one** `in_staging` release per service (enforced in code and via MongoDB partial unique index).
   - Strict status transition rules (direct edits to `superseded` or `rolled_back` are rejected).
-  - Audit timeline stored in `history[]` on every release.
+  - **Git traceability guardrail:** A release cannot be promoted to `in_production` unless its `gitBranch` is recorded and `pushedToGit` is confirmed (`400 Bad Request`).
+  - Audit timeline stored in `history[]` on every release (status transitions, rollbacks, and Git info updates).
 - **Frontend Screens (React + Vite):**
   - Login / Register
   - Dashboard showing each service with its current staging and production versions
@@ -129,6 +139,7 @@ TEST_MONGODB_URI="mongodb+srv://.../releasedesk_test" npm --prefix server run te
 | `GET /api/services/:id/releases` | List release history for a service |
 | `POST /api/services/:id/releases` | Create a new `pending` release |
 | `GET /api/releases/:id` | Get release details and status history |
+| `PATCH /api/releases/:id/git` | Update Git branch, commit SHA, and pushed-to-Git confirmation |
 | `PATCH /api/releases/:id/status` | Move release to an allowed next status |
 | `POST /api/releases/:id/rollback` | Roll back an `in_production` release and restore the previous `superseded` release |
 
@@ -149,4 +160,4 @@ _Document 3-5 real tasks completed with `frigga.code0` inside VS Code here. For 
 - **Scope:** Records deployment metadata only; does not trigger real deployments or connect to CI/CD providers.
 - **Auth storage:** Stores JWT in `localStorage` for simplicity and easy API testing; switching to `httpOnly`, `SameSite` cookies with CSRF protection is recommended for production hardening.
 - **Standalone MongoDB:** Production promotion/rollback uses MongoDB transactions when running on a replica set (e.g. MongoDB Atlas) and falls back to guarded sequential updates with compensation on standalone instances.
-- **Future work:** Team/organization roles, CI/CD webhooks, Slack/email notifications, release comparison, and analytics charts.
+- **Future work:** Automatic GitHub/GitLab API commit verification, team/organization roles, CI/CD webhooks, Slack/email notifications, release comparison, and analytics charts.

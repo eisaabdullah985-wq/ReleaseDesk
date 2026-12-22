@@ -69,6 +69,11 @@ export const releasesApi = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  updateGitInfo: (id, payload) =>
+    apiRequest(`/api/releases/${id}/git`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   rollback: (id, payload) =>
     apiRequest(`/api/releases/${id}/rollback`, {
       method: 'POST',

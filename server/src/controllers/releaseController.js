@@ -11,6 +11,7 @@ import {
   createReleaseSchema,
   parseBody,
   rollbackSchema,
+  updateGitInfoSchema,
   updateStatusSchema,
 } from '../utils/validators.js';
 
@@ -44,19 +45,27 @@ export const createRelease = asyncHandler(async (req, res) => {
     throw new AppError('Service not found.', 404);
   }
 
-  const { version, notes } = parseBody(createReleaseSchema, req.body);
+  const { version, notes, gitBranch, commitHash, pushedToGit } = parseBody(
+    createReleaseSchema,
+    req.body
+  );
 
   const release = await Release.create({
     serviceId: service._id,
     ownerId: req.user._id,
     version,
     notes,
+    gitBranch,
+    commitHash,
+    pushedToGit,
     status: RELEASE_STATUS.PENDING,
     history: [
       {
         fromStatus: null,
         toStatus: RELEASE_STATUS.PENDING,
-        note: 'Release created',
+        note: gitBranch
+          ? `Release created (branch: ${gitBranch}${commitHash ? ` @ ${commitHash.slice(0, 7)}` : ''}, pushed to Git: ${pushedToGit ? 'Yes' : 'No'})`
+          : 'Release created (Git branch not recorded yet)',
         changedBy: req.user._id,
         changedAt: new Date(),
       },
@@ -119,6 +128,50 @@ export const updateReleaseStatus = asyncHandler(async (req, res) => {
     release: formatRelease(release),
     supersededRelease: supersededRelease ? formatRelease(supersededRelease) : null,
   });
+});
+
+export const updateReleaseGitInfo = asyncHandler(async (req, res) => {
+  const { gitBranch, commitHash, pushedToGit } = parseBody(updateGitInfoSchema, req.body);
+
+  const release = await Release.findOne({ _id: req.params.id, ownerId: req.user._id });
+  if (!release) {
+    throw new AppError('Release not found.', 404);
+  }
+
+  // Prevent accidentally un-marking pushedToGit on a live production release
+  if (release.status === RELEASE_STATUS.IN_PRODUCTION && (!gitBranch || !pushedToGit)) {
+    throw new AppError(
+      'An in_production release must keep a Git branch and stay marked as pushed to Git.',
+      400
+    );
+  }
+
+  if (
+    release.status === RELEASE_STATUS.FAILED ||
+    release.status === RELEASE_STATUS.ROLLED_BACK ||
+    release.status === RELEASE_STATUS.SUPERSEDED
+  ) {
+    throw new AppError(
+      `Git info cannot be changed for a "${release.status}" release.`,
+      400
+    );
+  }
+
+  release.gitBranch = gitBranch;
+  release.commitHash = commitHash;
+  release.pushedToGit = pushedToGit;
+  release.history.push({
+    fromStatus: release.status,
+    toStatus: release.status,
+    note: `Git info updated — branch: ${gitBranch || 'none'}${commitHash ? ` @ ${commitHash.slice(0, 7)}` : ''}, pushed to Git: ${pushedToGit ? 'Yes' : 'No'}`,
+    changedBy: req.user._id,
+    changedAt: new Date(),
+  });
+
+  await release.save();
+  await release.populate('history.changedBy', 'name email');
+
+  return res.status(200).json({ release: formatRelease(release) });
 });
 
 export const rollbackRelease = asyncHandler(async (req, res) => {

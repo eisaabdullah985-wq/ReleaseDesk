@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { releasesApi } from '../api/client.js';
 import { ActionModal } from '../components/ActionModal.jsx';
+import { GitStatusBadge } from '../components/GitStatusBadge.jsx';
 import { ReleaseModal } from '../components/ReleaseModal.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import {
@@ -9,6 +10,18 @@ import {
   formatDateTime,
   getButtonClass,
 } from '../constants/releaseStatus.js';
+
+const STATUS_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'not_pushed', label: 'Not Pushed' },
+  { key: 'in_production', label: 'In Production' },
+  { key: 'in_staging', label: 'In Staging' },
+  { key: 'staging_passed', label: 'Staging Passed' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'failed', label: 'Failed' },
+  { key: 'superseded', label: 'Superseded' },
+  { key: 'rolled_back', label: 'Rolled Back' },
+];
 
 export function ServicePage() {
   const { id } = useParams();
@@ -21,6 +34,8 @@ export function ServicePage() {
   const [creating, setCreating] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [updating, setUpdating] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const loadData = useCallback(async () => {
     setError('');
@@ -61,7 +76,9 @@ export function ServicePage() {
       title: `${meta.actionLabel} — ${release.version}`,
       description:
         nextStatus === 'in_production'
-          ? 'Promoting to production will automatically mark any current production release as Superseded.'
+          ? !release.gitBranch || !release.pushedToGit
+            ? `Heads up: ${release.version} does not have a Git branch marked as pushed yet. Update Git info on the Details page first — the server blocks unpushed production promotions.`
+            : 'Promoting to production will automatically mark any current production release as Superseded.'
           : `Move ${release.version} to "${meta.label}".`,
       confirmLabel: meta.actionLabel,
       confirmVariant: meta.buttonVariant || 'primary',
@@ -138,8 +155,32 @@ export function ServicePage() {
     );
   }
 
+  // Summary cards are based on all releases (unaffected by filters)
   const activeStaging = releases.find((r) => r.status === 'in_staging');
   const activeProduction = releases.find((r) => r.status === 'in_production');
+
+  // Filter the releases list by status / not_pushed and search (version, branch, notes)
+  const filteredReleases = releases.filter((release) => {
+    if (statusFilter === 'not_pushed') {
+      // Match GitStatusBadge and production promotion guardrail semantics
+      if (release.pushedToGit && release.gitBranch) return false;
+    } else if (statusFilter !== 'all') {
+      if (release.status !== statusFilter) return false;
+    }
+
+    const q = search.trim().toLowerCase();
+    if (q) {
+      const versionMatch = release.version?.toLowerCase().includes(q);
+      const branchMatch = release.gitBranch?.toLowerCase().includes(q);
+      const notesMatch = release.notes?.toLowerCase().includes(q);
+      if (!versionMatch && !branchMatch && !notesMatch) return false;
+    }
+
+    return true;
+  });
+
+  const hasActiveFilters = search.trim() !== '' || statusFilter !== 'all';
+  const showEmptyFilterState = releases.length > 0 && filteredReleases.length === 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -201,6 +242,53 @@ export function ServicePage() {
         </div>
       )}
 
+      {/* Filters */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-medium text-slate-700">Filter:</span>
+          {STATUS_FILTERS.map((f) => {
+            const active = statusFilter === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setStatusFilter(active ? 'all' : f.key)}
+                aria-pressed={active}
+                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by version, branch, or notes..."
+            aria-label="Search releases"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none sm:max-w-sm"
+          />
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+              }}
+              className={getButtonClass('secondary', 'sm')}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         {releases.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
@@ -216,6 +304,21 @@ export function ServicePage() {
               + Create release
             </button>
           </div>
+        ) : showEmptyFilterState ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <h3 className="text-base font-semibold text-slate-900">No releases match the filters</h3>
+            <p className="text-sm text-slate-500">Try a different search term or filter chip.</p>
+            <button
+              type="button"
+              className={getButtonClass('secondary')}
+              onClick={() => {
+                setSearch('');
+                setStatusFilter('all');
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
@@ -223,12 +326,13 @@ export function ServicePage() {
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold tracking-wider text-slate-500 uppercase">
                   <th className="px-4 py-3">Version</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Git Source</th>
                   <th className="px-4 py-3">Updated</th>
                   <th className="px-4 py-3">Allowed Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {releases.map((release) => {
+                {filteredReleases.map((release) => {
                   const transitions = release.allowedActions?.transitions || [];
                   const canRollback = Boolean(release.allowedActions?.canRollback);
 
@@ -251,6 +355,13 @@ export function ServicePage() {
                       </td>
                       <td className="px-4 py-3.5 align-middle">
                         <StatusBadge status={release.status} />
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <GitStatusBadge
+                          gitBranch={release.gitBranch}
+                          commitHash={release.commitHash}
+                          pushedToGit={release.pushedToGit}
+                        />
                       </td>
                       <td className="px-4 py-3.5 align-middle text-xs whitespace-nowrap text-slate-500">
                         {formatDateTime(release.updatedAt)}

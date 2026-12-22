@@ -10,6 +10,7 @@ import {
   parseBody,
   registerSchema,
   serviceSchema,
+  updateGitInfoSchema,
   updateStatusSchema,
 } from '../src/utils/validators.js';
 
@@ -92,4 +93,36 @@ test('validators accept valid inputs and reject unsafe or malformed inputs', () 
       status: RELEASE_STATUS.ROLLED_BACK,
     })
   );
+});
+
+test('git traceability validators enforce branch and commit SHA formats', () => {
+  const rel = parseBody(createReleaseSchema, {
+    version: 'v1.4.0',
+    gitBranch: 'release/v1.4.0',
+    commitHash: 'A1B2C3D',
+    pushedToGit: true,
+  });
+  assert.equal(rel.gitBranch, 'release/v1.4.0');
+  assert.equal(rel.commitHash, 'a1b2c3d');
+  assert.equal(rel.pushedToGit, true);
+
+  assert.throws(() =>
+    parseBody(updateGitInfoSchema, {
+      gitBranch: 'bad branch name',
+      pushedToGit: true,
+    })
+  );
+
+  assert.throws(() =>
+    parseBody(updateGitInfoSchema, {
+      gitBranch: 'main',
+      commitHash: 'not-a-sha!',
+      pushedToGit: true,
+    })
+  );
+
+  const defaults = parseBody(createReleaseSchema, { version: 'v1.5.0' });
+  assert.equal(defaults.gitBranch, '');
+  assert.equal(defaults.commitHash, '');
+  assert.equal(defaults.pushedToGit, false);
 });

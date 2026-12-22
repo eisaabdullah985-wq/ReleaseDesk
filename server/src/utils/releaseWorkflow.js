@@ -84,8 +84,18 @@ export async function transitionReleaseStatus({ releaseId, ownerId, toStatus, no
 
     let supersededRelease = null;
 
-    // Rule: promoting to production supersedes any current production release
+    // Rule: promoting to production requires Git traceability (branch recorded + pushed to Git)
     if (toStatus === RELEASE_STATUS.IN_PRODUCTION) {
+      if (!release.gitBranch || !release.pushedToGit) {
+        const missing = [];
+        if (!release.gitBranch) missing.push('Git branch');
+        if (!release.pushedToGit) missing.push('pushed-to-Git confirmation');
+        throw new AppError(
+          `Cannot promote ${release.version} to production until ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} recorded. Update Git info first to avoid unpushed production builds.`,
+          400
+        );
+      }
+
       const currentProd = await withSession(
         Release.findOne({
           serviceId: release.serviceId,

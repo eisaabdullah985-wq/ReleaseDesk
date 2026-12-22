@@ -20,6 +20,10 @@ const httpUrlSchema = z
 
 // Allows semver-style versions such as v1.2.0, 1.2.0, or v2.0.0-rc.1
 const VERSION_REGEX = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+// Allows optional short/full Git commit SHA (7 to 40 hex chars)
+const COMMIT_HASH_REGEX = /^(?:[0-9a-fA-F]{7,40})?$/;
+// Basic safe branch name validation (no spaces or control characters)
+const GIT_BRANCH_REGEX = /^(?:[A-Za-z0-9._/-]+)?$/;
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
@@ -52,6 +56,37 @@ export const createReleaseSchema = z.object({
     .max(40, 'Version must be 40 characters or fewer')
     .regex(VERSION_REGEX, 'Use a version like v1.2.0, 1.2.0, or v1.2.0-rc.1'),
   notes: z.string().trim().max(2000, 'Notes must be 2000 characters or fewer').optional().default(''),
+  gitBranch: z
+    .string()
+    .trim()
+    .max(120, 'Git branch must be 120 characters or fewer')
+    .regex(GIT_BRANCH_REGEX, 'Git branch cannot contain spaces or special characters')
+    .optional()
+    .default(''),
+  commitHash: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(COMMIT_HASH_REGEX, 'Commit hash must be 7 to 40 hexadecimal characters')
+    .optional()
+    .default(''),
+  pushedToGit: z.boolean().optional().default(false),
+});
+
+export const updateGitInfoSchema = z.object({
+  gitBranch: z
+    .string()
+    .trim()
+    .max(120, 'Git branch must be 120 characters or fewer')
+    .regex(GIT_BRANCH_REGEX, 'Git branch cannot contain spaces or special characters'),
+  commitHash: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(COMMIT_HASH_REGEX, 'Commit hash must be 7 to 40 hexadecimal characters')
+    .optional()
+    .default(''),
+  pushedToGit: z.boolean(),
 });
 
 export const updateStatusSchema = z.object({

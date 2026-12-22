@@ -59,6 +59,23 @@ const releaseSchema = new mongoose.Schema(
       trim: true,
       maxlength: 2000,
     },
+    // Git traceability to prevent "mystery builds" uploaded without pushing source code
+    gitBranch: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 120,
+    },
+    commitHash: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 40,
+    },
+    pushedToGit: {
+      type: Boolean,
+      default: false,
+    },
     status: {
       type: String,
       enum: ALL_RELEASE_STATUSES,

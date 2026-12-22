@@ -40,6 +40,9 @@ async function seed() {
       ownerId: user._id,
       version: 'v1.0.0',
       notes: 'Initial stable payments API release.',
+      gitBranch: 'release/v1.0.0',
+      commitHash: '4a91f2c',
+      pushedToGit: true,
       status: RELEASE_STATUS.SUPERSEDED,
       history: [
         { fromStatus: null, toStatus: RELEASE_STATUS.PENDING, note: 'Release created', changedBy: user._id },
@@ -55,6 +58,9 @@ async function seed() {
       ownerId: user._id,
       version: 'v1.1.0',
       notes: 'Added idempotency keys for retry-safe charges.',
+      gitBranch: 'release/v1.1.0',
+      commitHash: '8b2c4e1',
+      pushedToGit: true,
       status: RELEASE_STATUS.IN_PRODUCTION,
       replacesReleaseId: v1._id,
       history: [
@@ -70,6 +76,9 @@ async function seed() {
       ownerId: user._id,
       version: 'v1.2.0',
       notes: 'Webhook signature rotation and faster receipt lookup.',
+      gitBranch: 'feat/webhook-rotation',
+      commitHash: 'd7e30b9',
+      pushedToGit: false,
       status: RELEASE_STATUS.IN_STAGING,
       history: [
         { fromStatus: null, toStatus: RELEASE_STATUS.PENDING, note: 'Release created', changedBy: user._id },

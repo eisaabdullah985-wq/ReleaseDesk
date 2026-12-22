@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { servicesApi } from '../api/client.js';
+import { GitStatusBadge } from '../components/GitStatusBadge.jsx';
 import { ServiceModal } from '../components/ServiceModal.jsx';
 import { getButtonClass } from '../constants/releaseStatus.js';
 
@@ -136,33 +137,49 @@ export function DashboardPage() {
                 </p>
 
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <div className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                  <div className="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
                     <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Staging
                     </span>
                     {service.stagingRelease ? (
-                      <Link
-                        to={`/releases/${service.stagingRelease.id}`}
-                        className="font-mono text-sm font-semibold text-indigo-600 hover:underline"
-                      >
-                        {service.stagingRelease.version}
-                      </Link>
+                      <>
+                        <Link
+                          to={`/releases/${service.stagingRelease.id}`}
+                          className="font-mono text-sm font-semibold text-indigo-600 hover:underline"
+                        >
+                          {service.stagingRelease.version}
+                        </Link>
+                        <GitStatusBadge
+                          gitBranch={service.stagingRelease.gitBranch}
+                          commitHash={service.stagingRelease.commitHash}
+                          pushedToGit={service.stagingRelease.pushedToGit}
+                          compact
+                        />
+                      </>
                     ) : (
                       <span className="font-mono text-sm font-semibold text-slate-400">None</span>
                     )}
                   </div>
 
-                  <div className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                  <div className="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
                     <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Production
                     </span>
                     {service.productionRelease ? (
-                      <Link
-                        to={`/releases/${service.productionRelease.id}`}
-                        className="font-mono text-sm font-semibold text-emerald-700 hover:underline"
-                      >
-                        {service.productionRelease.version}
-                      </Link>
+                      <>
+                        <Link
+                          to={`/releases/${service.productionRelease.id}`}
+                          className="font-mono text-sm font-semibold text-emerald-700 hover:underline"
+                        >
+                          {service.productionRelease.version}
+                        </Link>
+                        <GitStatusBadge
+                          gitBranch={service.productionRelease.gitBranch}
+                          commitHash={service.productionRelease.commitHash}
+                          pushedToGit={service.productionRelease.pushedToGit}
+                          compact
+                        />
+                      </>
                     ) : (
                       <span className="font-mono text-sm font-semibold text-slate-400">None</span>
                     )}
