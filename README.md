@@ -139,21 +139,68 @@ TEST_MONGODB_URI="mongodb+srv://.../releasedesk_test" npm --prefix server run te
 | `GET /api/services/:id/releases` | List release history for a service |
 | `POST /api/services/:id/releases` | Create a new `pending` release |
 | `GET /api/releases/:id` | Get release details and status history |
+| `DELETE /api/releases/:id` | Delete a draft release (`pending` status only) |
 | `PATCH /api/releases/:id/git` | Update Git branch, commit SHA, and pushed-to-Git confirmation |
 | `PATCH /api/releases/:id/status` | Move release to an allowed next status |
 | `POST /api/releases/:id/rollback` | Roll back an `in_production` release and restore the previous `superseded` release |
 
+## Verification & Testing
+
+- **Unit tests (`npm test`):** `4/4` passing — strict manual status transition map, `getAllowedActions` rollback gating, auth/service/release Zod validation, and Git branch/commit SHA validation.
+- **MongoDB Atlas integration tests (`npm --prefix server run test:integration`):** `8/8` passing against an isolated `releasedesk_test` database:
+  1. End-to-end release lifecycle, duplicate version (`409`), owner isolation (`404`), invalid `ObjectId` (`400`), unpushed production block (`400`), supersede, and rollback
+  2. Staging a second release while one is already `in_staging` returns `409`
+  3. Direct `PATCH /api/releases/:id/status` to `superseded` or `rolled_back` returns `400`
+  4. Editing Git info on a `superseded` release via `PATCH /api/releases/:id/git` returns `400` and preserves original metadata
+  5. Rolling back a non-production release returns `400`
+  6. Rolling back the first production release (no predecessor) succeeds with `restoredRelease: null`
+  7. Deleting a service cascades and deletes its releases
+  8. Deleting a release succeeds only when `pending` and returns `400` once staged
+- **Frontend build (`npm run build`):** `46` modules transformed cleanly with Vite + Tailwind CSS v4.
+
 ## Screenshots / Demo
 
-_Add screenshots of the Dashboard, Service page, Release details timeline, and CodeZero workspace here._
+### Login
+![ReleaseDesk Login Page](docs/screenshots/login.png)
+
+### Services Dashboard
+![ReleaseDesk Services Dashboard](docs/screenshots/dashboard.png)
+
+### Service Release History, Filters & Allowed Actions
+![ReleaseDesk Service Page](docs/screenshots/service-page.png)
+
+### Release Details, Git Traceability & Status Timeline
+![ReleaseDesk Release Details](docs/screenshots/release-detail.png)
+
+### Superseded Release Full Timeline (Locked Historical Record)
+![ReleaseDesk Superseded Release Timeline](docs/screenshots/release-timeline-superseded.png)
+
+### CodeZero (`frigga.code0`) Workspace & Specialized Agents
+![CodeZero Bug Hunter and Specialized Agents](docs/screenshots/codezero-agents.png)
 
 ## AI Development Experience (Code0 / CodeZero)
 
-_Document 3-5 real tasks completed with `frigga.code0` inside VS Code here. For each task, include: Goal, How Code0 helped, What I independently verified/changed, and Final outcome._
+Used **CodeZero (`frigga.code0`)** inside VS Code (with `OpenRouter · free` provider) across four specialized agents, independently verifying every suggestion against the codebase and live tests:
 
-1. **Task 1:** _TBD_
-2. **Task 2:** _TBD_
-3. **Task 3:** _TBD_
+1. **Bug & Edge-Case Audit (`Bug Hunter` agent — `releaseWorkflow.js` & `releaseController.js`):**
+   - **How Code0 helped:** Audited production promotion, rollback chaining, and Git metadata updates; flagged 3 items (promotion error wording, single-step rollback `C -> B`, and editable Git metadata on `superseded` releases).
+   - **What I independently verified:** Confirmed promotion errors already dynamically list missing fields. Rejected the rollback finding because single-step rollback (`C -> B`, then `B -> A`) is intentional. Confirmed `superseded` releases were editable, which could let someone un-mark `pushedToGit` on a historical production release and roll back into it.
+   - **Final outcome:** Locked `superseded` releases in both `PATCH /api/releases/:id/git` and `ReleaseDetailPage.jsx`.
+
+2. **Search & Filter UI (`Code-Zero` agent — `ServicePage.jsx`):**
+   - **How Code0 helped:** Added version/branch/notes search, status filter chips (including `Not Pushed`), `aria-pressed` states, and an empty-filter state with `Clear filters`, keeping the `Current Staging` / `Current Production` summary cards unfiltered.
+   - **What I independently verified:** Reviewed the rewritten component diff and caught two edge cases: `Not Pushed` checked only `!release.pushedToGit` (diverging from `GitStatusBadge`'s `pushedToGit && gitBranch` rule), and search didn't trim whitespace.
+   - **Final outcome:** Aligned `Not Pushed` semantics with the backend guardrail/badge, trimmed search input, and verified `vite build`.
+
+3. **Backend Security Audit (`Security Reviewer` agent — `server/src/`):**
+   - **How Code0 helped:** Reviewed JWT auth middleware, `ownerId` isolation, input validation, headers, and error handling; assessed overall risk as Low with 4 findings.
+   - **What I independently verified:** Rejected adding `Service.findById` to the generic `validateObjectId` middleware (controllers already scope by `{ _id, ownerId }` with uniform `404` responses, and the middleware is shared across services and releases). Kept `repoUrl` open to any `http(s)` Git host rather than restricting to GitHub only. Confirmed production `500` logs were printing raw error objects.
+   - **Final outcome:** Sanitized production error logs in `errorHandler.js` to `{ name, message, statusCode }`.
+
+4. **Integration Test Expansion (`Test Writer` agent — `api.integration.test.js`):**
+   - **How Code0 helped:** Wrote 6 new edge-case integration tests plus shared helpers (`setupService`, `createRelease`, `stageRelease`, `advanceToInProduction`) under the `TEST_MONGODB_URI` guard.
+   - **What I independently verified:** Reading the generated code caught a bug where `advanceToInProduction` returned the Supertest `Response` instead of `res.body`. Running the suite against a real MongoDB Atlas `releasedesk_test` database then uncovered a **critical `500` bug** in `User.js`'s `toJSON` transform (`ret._id.toString()` threw when Mongoose re-ran `toJSON` on populated `history.changedBy` subdocuments during status transitions).
+   - **Final outcome:** Fixed `advanceToInProduction`, made `toJSON` transforms idempotent across `User.js`, `Service.js`, and `Release.js`, and verified **7/7 integration tests pass** against MongoDB Atlas.
 
 ## Known Limitations & Future Work
 
