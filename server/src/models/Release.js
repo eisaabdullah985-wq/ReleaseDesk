@@ -98,10 +98,15 @@ const releaseSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id.toString();
-        ret.serviceId = ret.serviceId?.toString();
-        ret.ownerId = ret.ownerId?.toString();
-        ret.replacesReleaseId = ret.replacesReleaseId ? ret.replacesReleaseId.toString() : null;
+        if (ret._id) {
+          ret.id = ret._id.toString();
+          delete ret._id;
+        }
+        ret.serviceId = ret.serviceId?._id?.toString?.() ?? ret.serviceId?.toString?.() ?? ret.serviceId;
+        ret.ownerId = ret.ownerId?._id?.toString?.() ?? ret.ownerId?.toString?.() ?? ret.ownerId;
+        ret.replacesReleaseId = ret.replacesReleaseId
+          ? ret.replacesReleaseId._id?.toString?.() ?? ret.replacesReleaseId.toString?.() ?? ret.replacesReleaseId
+          : null;
         if (Array.isArray(ret.history)) {
           ret.history = ret.history.map((entry) => {
             const actor = entry.changedBy;
@@ -121,7 +126,6 @@ const releaseSchema = new mongoose.Schema(
             };
           });
         }
-        delete ret._id;
         delete ret.__v;
         return ret;
       },

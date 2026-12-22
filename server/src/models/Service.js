@@ -32,9 +32,13 @@ const serviceSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id.toString();
-        ret.ownerId = ret.ownerId?.toString();
-        delete ret._id;
+        if (ret._id) {
+          ret.id = ret._id.toString();
+          delete ret._id;
+        }
+        if (ret.ownerId) {
+          ret.ownerId = ret.ownerId.toString();
+        }
         delete ret.__v;
         return ret;
       },

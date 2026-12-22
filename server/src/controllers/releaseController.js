@@ -174,6 +174,23 @@ export const updateReleaseGitInfo = asyncHandler(async (req, res) => {
   return res.status(200).json({ release: formatRelease(release) });
 });
 
+export const deleteRelease = asyncHandler(async (req, res) => {
+  const release = await Release.findOne({ _id: req.params.id, ownerId: req.user._id });
+  if (!release) {
+    throw new AppError('Release not found.', 404);
+  }
+
+  if (release.status !== RELEASE_STATUS.PENDING) {
+    throw new AppError(
+      'Only pending releases can be deleted. Releases that have entered staging or production must stay in the audit history.',
+      400
+    );
+  }
+
+  await release.deleteOne();
+  return res.status(200).json({ message: `Release ${release.version} deleted.` });
+});
+
 export const rollbackRelease = asyncHandler(async (req, res) => {
   const { note } = parseBody(rollbackSchema, req.body);
 

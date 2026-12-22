@@ -79,11 +79,12 @@ async function advanceToInProduction(token, releaseId) {
     .set('Authorization', `Bearer ${token}`)
     .send({ status: 'staging_passed' })
     .expect(200);
-  return request
+  const res = await request
     .patch(`/api/releases/${releaseId}/status`)
     .set('Authorization', `Bearer ${token}`)
     .send({ status: 'in_production' })
     .expect(200);
+  return res.body;
 }
 
 test(
@@ -370,5 +371,28 @@ test(
 
     assert.equal(await Service.findOne({ _id: serviceId }), null);
     assert.equal(await Release.findOne({ serviceId: serviceId }), null);
+  }
+);
+
+test(
+  'deleting a release succeeds only when pending and returns 400 once staged',
+  { skip: skipIf() },
+  async () => {
+    const { token, serviceId } = await setupService('delete-release');
+
+    const pendingRel = await createRelease(token, serviceId, 'v1.0.0');
+    const delPending = await request
+      .delete(`/api/releases/${pendingRel.id}`)
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(delPending.status, 200);
+    assert.equal(await Release.findOne({ _id: pendingRel.id }), null);
+
+    const stagedRel = await createRelease(token, serviceId, 'v1.1.0');
+    await stageRelease(token, stagedRel.id);
+    const delStaged = await request
+      .delete(`/api/releases/${stagedRel.id}`)
+      .set('Authorization', `Bearer ${token}`);
+    assert.equal(delStaged.status, 400);
+    assert.notEqual(await Release.findOne({ _id: stagedRel.id }), null);
   }
 );

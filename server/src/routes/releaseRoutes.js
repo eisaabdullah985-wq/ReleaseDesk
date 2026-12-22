@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  deleteRelease,
   getRelease,
   rollbackRelease,
   updateReleaseGitInfo,
@@ -13,6 +14,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/:id', validateObjectId('id'), getRelease);
+router.delete('/:id', validateObjectId('id'), deleteRelease);
 router.patch('/:id/git', validateObjectId('id'), updateReleaseGitInfo);
 router.patch('/:id/status', validateObjectId('id'), updateReleaseStatus);
 router.post('/:id/rollback', validateObjectId('id'), rollbackRelease);
