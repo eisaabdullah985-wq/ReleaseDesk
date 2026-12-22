@@ -62,7 +62,7 @@ export function RegisterPage() {
               required
               minLength={2}
               autoComplete="name"
-              placeholder="Eisa Abdullah"
+              placeholder="John Doe"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-indigo-600 focus:outline-2 focus:outline-indigo-600/20"

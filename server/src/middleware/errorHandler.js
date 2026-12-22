@@ -64,7 +64,15 @@ export function errorHandler(err, _req, res, _next) {
   }
 
   if (statusCode >= 500 && env.nodeEnv !== 'test') {
-    console.error('[ServerError]', err);
+    if (env.nodeEnv === 'production') {
+      console.error('[ServerError]', {
+        name: err.name,
+        message: err.message,
+        statusCode,
+      });
+    } else {
+      console.error('[ServerError]', err);
+    }
   }
 
   return res.status(statusCode).json({
