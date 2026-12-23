@@ -9,6 +9,7 @@ ReleaseDesk is a MERN-stack web application that records which version of each a
 - **Frontend (Netlify):** https://releasedesk.netlify.app
 - **Backend API (Render):** https://releasedesk.onrender.com
 - **API Health Check:** https://releasedesk.onrender.com/api/health
+- **Demo / Test Credentials:** `demo@releasedesk.in` / `Test@123`
 
 ## Problem It Solves
 
