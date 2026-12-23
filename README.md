@@ -4,6 +4,12 @@ ReleaseDesk is a MERN-stack web application that records which version of each a
 
 > **Important scope note:** ReleaseDesk **only records deployments and Git traceability metadata**. It does **not** deploy code, run CI/CD pipelines, or verify Git remotes automatically.
 
+## Live Deployment
+
+- **Frontend (Netlify):** https://releasedesk.netlify.app
+- **Backend API (Render):** https://releasedesk.onrender.com
+- **API Health Check:** https://releasedesk.onrender.com/api/health
+
 ## Problem It Solves
 
 Small teams often track deployments in chat messages or spreadsheets, making it hard to answer:
