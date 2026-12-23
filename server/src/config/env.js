@@ -2,9 +2,11 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const clientOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+const clientOrigins = (
+  process.env.CLIENT_ORIGIN || 'http://localhost:5173,https://releasedesk.netlify.app'
+)
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
 export const env = {
